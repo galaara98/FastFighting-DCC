@@ -229,9 +229,9 @@
     "line": "\\bline\\b[^.]*?\\b(?<feet>\\d+)'?(?: ?ft\\.?| feet)? long\\b|\\b(?<feet2>\\d+)'?(?:-foot| ?ft\\.?| feet)?[- ](?:long )?line\\b",
     "burst": "\\b(?<feet>\\d+)'?(?:-foot| ?ft\\.?| feet)?[- ]radius\\b|\\bradius of (?<feet2>\\d+)'?",
     "width": "\\b(?<feet>\\d+)'?(?: ?ft\\.?| feet)? wide\\b|\\b(?:width of|cone measuring \\d+'? x) (?<feet2>\\d+)'?",
-    "diameter":"\\b(?<feet>\\d+)'?(?:-foot| ?ft\\.?| feet)?[- ]diameter\\b",
+    "diameter": "\\b(?<feet>\\d+)'?(?:-foot| ?ft\\.?| feet)?[- ]diameter\\b",
     "within": "\\b(?:all|every|each|any) (?:[a-z-]+ ){0,2}(?:creatures?|targets?|enemies|foes|beings|opponents)\\b[^.]*?\\bwithin (?:a range of )?(?<feet>\\d+)'?(?<of> of (?:the|that|a|its|his|her) (?:target|point|location|spot|place))?",
-    "aroundCaster":"\\b(?:around|surrounding|centered on|emanat\\w* from) (?:him|her|itself|the caster|the cleric|the wizard)\\b",
+    "aroundCaster": "\\b(?:around|surrounding|centered on|emanat\\w* from) (?:him|her|itself|the caster|the cleric|the wizard)\\b",
     "selective": "\\b(?:all|every|each|any) (?:\\w+ ){0,2}(?:enemies|foes|unfriendly creatures)\\b|\\bonly (?:enemies|foes)\\b|\\b(?:targets?|creatures?) of (?:his|her|its|the caster's) choice\\b|\\ballies (?:are|aren't) (?:not affected|unaffected)\\b",
     "friendlyFire": "\\bincluding (?:his |her |the caster's )?allies\\b|\\bboth friendly and unfriendly\\b"
   },
@@ -354,5 +354,21 @@
     "spellReflected": "\\battacker['’]?s spell (?:check )?(?:is )?reflect",
     "counterReflected": "\\bdefender['’]?s spell (?:check )?(?:is )?reflect",
     "sitOut": "\\brounds of combat among (?:the )?other"
+  },
+  "abilityNames": {
+    "strength": "str",
+    "str": "str",
+    "agility": "agl",
+    "agl": "agl",
+    "stamina": "sta",
+    "sta": "sta"
+  },
+  "opposed": {
+    "check": "\\bopposed (?<ability>strength|str|agility|agl|stamina|sta|fort(?:itude)?|ref(?:lex)?|will)\\b(?:\\s+(?:check|save|saving throw|roll))?",
+    "mod": "\\((?<n>[+-]\\s*\\d+)\\)|(?<n2>[+-]\\s*\\d+)\\s*(?:modifier|bonus|to (?:the|this) (?:check|roll))",
+    "score": "\\b(?:str(?:ength)?|agl|agility|sta(?:mina)?)\\s+(?:of\\s+)?(?<s>\\d+)\\b|\\b(?<s2>\\d+)\\s+(?:str(?:ength)?|agl|agility|sta(?:mina)?)\\b",
+    "grab": "\\btrapped\\b|\\bbear hug\\b|\\bheld down\\b|\\bcaptured\\b|\\bgrappled\\b|\\bpinned\\b|\\bcarr(?:y|ied|ies) (?:\\w+ )?off\\b",
+    "hurled": "\\b(?:hurled|thrown|pushed|knocked|flung|shoved) back (?<feet>\\d+)",
+    "failure": "^(?:failure|on (?:a )?failure|(?:a )?failed\\b|if (?:\\w+ )?(?:fails|loses)|otherwise|losing)"
   }
 }

@@ -375,11 +375,21 @@ export const dccRules = {
     return 10 + (Number(target.spec.grapple) || 0) + sizeEdge(target, by) - sizeEdge(by, target);
   },
   /**
+   * Opposed rolls (core API 43): a grapple is both sides' grapple rolls, the defender's against the grappler's; breaking
+   * a grip, the holder's against the one held. The bigger of the two adds its size's edge (sizeEdge). The book says
+   * only that the higher roll wins ("if the attacker wins the opposed roll"): a tie goes to the defender.
+   */
+  opposed(target, against, by = null) {
+    if ( against !== "grapple" && against !== "escape" ) return null;
+    return { mod: (Number(target?.spec?.grapple) || 0) + sizeEdge(target, by) - sizeEdge(by, target), ties: "defender" };
+  },
+  /**
    * Breaking a grip, the grapple roll again (adapter.js escapeWork, against 10 + the grabber's grapple): the bigger of
    * the two adds its size's edge. Between two of a size, the core's own try (null), which is the same roll.
    */
-  breakFree(run, who, hold, { freeing = false } = {}) {
-    if ( freeing || hold?.key !== "grabbed" || hold.hazard || !hold.byId ) return null;
+  breakFree(run, who, hold, { freeing = false, opposed = false } = {}) {
+    // (The holder opposes it with its own roll, the core's to make: rules.opposed "escape", core API 43.)
+    if ( opposed || freeing || hold?.key !== "grabbed" || hold.hazard || !hold.byId ) return null;
     const grabber = run.byId?.get(hold.byId);
     const edge = sizeEdge(who, grabber) - sizeEdge(grabber, who);
     const work = who.spec.escapeWork;

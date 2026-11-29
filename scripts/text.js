@@ -42,7 +42,7 @@ const FLAGS = {
   statLine: { immune: "g", halfFrom: "g", doubleFrom: "g", attack: "gi", savesAgainst: "g", melee: "i", attackLead: "i", riderLead: "i", riderPlus: "i" },
   riders: { range: "g" }
 };
-const SECTIONS = ["conditions", "outcome", "saveVs", "damage", "rounds", "targets", "save", "mods", "fumble", "spell", "mending", "statLine", "auras", "followUps", "riders", "thrown", "limited"];
+const SECTIONS = ["conditions", "outcome", "saveVs", "damage", "rounds", "targets", "save", "mods", "fumble", "spell", "mending", "statLine", "auras", "followUps", "riders", "thrown", "limited", "opposed"];
 
 /** A reading's words and its patterns, compiled. */
 function compileReading(words) {
@@ -50,6 +50,7 @@ function compileReading(words) {
   const out = {
     numbers: words.numbers ?? {},
     saveNames: words.saveNames ?? {},
+    abilityNames: words.abilityNames ?? {},
     damageTypes: words.damageTypes ?? {},
     notDamageTypes: new Set(words.notDamageTypes ?? []),
     kindJoiners: new Set(words.kindJoiners ?? []),
@@ -259,6 +260,69 @@ export function saveIn(text, fallback = null) {
   if ( !type && !re.asked.test(t) ) return null;
   if ( re.none.test(t) && !type ) return null;
   return { type: type ?? fallback ?? "wil", dc: dc ? Number(got(dc, "n")) : null, half: re.half.test(t) };
+}
+
+/** An ability score's modifier, DCC's table (Table 1-1), and on past 18 as the book's own monsters go (22: +6). */
+export function abilityMod(score) {
+  const s = Math.round(Number(score));
+  if ( !Number.isFinite(s) ) return 0;
+  if ( s <= 3 ) return -3;
+  if ( s <= 5 ) return -2;
+  if ( s <= 8 ) return -1;
+  if ( s <= 12 ) return 0;
+  if ( s <= 15 ) return 1;
+  if ( s <= 17 ) return 2;
+  if ( s === 18 ) return 3;
+  return Math.floor((s - 10) / 2);
+}
+
+/**
+ * An opposed check a creature's words call for, and its own side of it (core API 43, save.opposed): "an opposed
+ * Strength check against its 22 Strength (+6)", "(treat it as Str 24)", "a +8 modifier". {type: the save it's made with
+ * ("str", "agl", "sta", or a save's key), mod: the other's}, or null where the words name no opposed check, or no
+ * number for the other's side.
+ */
+export function opposedIn(text) {
+  const t = plain(text).toLowerCase();
+  const { opposed: re, abilityNames } = R();
+  const m = t.match(re.check);
+  if ( !m ) return null;
+  const word = got(m, "ability");
+  const type = abilityNames[word] ?? saveOf(word);
+  if ( !type ) return null;
+  const rest = t.slice(m.index);
+  const mod = rest.match(re.mod);
+  if ( mod ) return { type, mod: Number(got(mod, "n").replace(/\s+/g, "")) };
+  const score = rest.match(re.score);
+  return score ? { type, mod: abilityMod(got(score, "s")) } : null;
+}
+
+/**
+ * What failing an opposed check does, as its words say: grabbed (trapped, a bear hug, held down, carried off), hurled
+ * back so many feet, or the conditions they name. {grab?, move?, conditions?, rounds?}, empty where they say none.
+ */
+function opposedOutcome(text) {
+  const t = plain(text).toLowerCase();
+  const { opposed: re } = R();
+  const out = {};
+  if ( re.grab.test(t) ) out.grab = true;
+  const hurled = t.match(re.hurled);
+  if ( hurled ) out.move = { kind: "push", feet: Number(got(hurled, "feet")) };
+  const outcome = outcomeIn(t);
+  if ( outcome?.conditions && !out.grab ) Object.assign(out, { conditions: outcome.conditions, rounds: outcome.rounds });
+  return out;
+}
+
+/**
+ * A rider of an opposed check (opposedIn): a save against the other's roll (save.opposed, core API 43; its DC the
+ * roll on average), and what failing it does (opposedOutcome); null where its words say no outcome.
+ */
+export function opposedRider(text, failure = text) {
+  const o = opposedIn(text);
+  if ( !o ) return null;
+  const outcome = opposedOutcome(failure);
+  if ( !outcome.grab && !outcome.move && !outcome.conditions ) return null;
+  return { kind: "save", label: plain(text), save: { type: o.type, dc: Math.round(10.5 + o.mod + 0.49), opposed: { mod: o.mod } }, ...outcome };
 }
 
 /** Does the result say it simply happens (no save)? */
@@ -732,6 +796,10 @@ export function ridersIn(text) {
     const outcome = outcomeIn(failure.replace(saves.dc, ""));
     if ( outcome?.conditions ) Object.assign(effect, { conditions: outcome.conditions, rounds: outcome.rounds });
     if ( effect.slay || effect.damage || effect.conditions ) out.effects.push(effect);
+  } else {
+    // (No DC: an opposed check against the attacker's own roll, where its words give one.)
+    const opposed = opposedRider(t);
+    if ( opposed ) out.effects.push(opposed);
   }
   return out;
 }
@@ -781,10 +849,18 @@ export function entryRider(names, entry) {
     .filter(w => w.length >= 3 && !entryStopWords.has(w))
     .map(w => w.slice(0, Math.min(5, Math.max(3, w.length - 1)))))];
   if ( !stems.length || !entry ) return { effects: [], damage: [] };
-  for ( const s of sentences(entry) ) {
-    if ( !saves.dcStart.test(s) || !stems.some(stem => s.includes(stem)) ) continue;
-    const read = ridersIn(s);
-    if ( read.effects.some(e => e.kind === "save") ) return { effects: read.effects.filter(e => e.kind === "save"), damage: [] };
+  const all = sentences(entry);
+  for ( const [i, s] of all.entries() ) {
+    if ( !stems.some(stem => s.includes(stem)) ) continue;
+    if ( saves.dcStart.test(s) ) {
+      const read = ridersIn(s);
+      if ( read.effects.some(e => e.kind === "save") ) return { effects: read.effects.filter(e => e.kind === "save"), damage: [] };
+    }
+    // (An opposed check, with what failing it does in the sentence, or the next where that one starts with it:
+    // "Failure means ...".)
+    const failing = j => (R().opposed.failure.test(all[j] ?? "") ? ` ${all[j]}` : "");
+    const opposed = opposedRider(s, s + failing(i + 1)) ?? (opposedIn(all[i + 1] ?? "") ? opposedRider(all[i + 1], all[i + 1] + failing(i + 2)) : null);
+    if ( opposed ) return { effects: [opposed], damage: [] };
   }
   return { effects: [], damage: [] };
 }

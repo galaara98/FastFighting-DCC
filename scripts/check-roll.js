@@ -3,7 +3,8 @@
  * check in a turn FastFighting plays that the system has a roll for, as its player would roll it from the sheet, no
  * dialog, its card in the chat. FastFighting plays the turn with what the card says: the natural die, the total, and
  * how it went by this helper's rules (rules.js degreeOfSuccess, on the die the card rolled).
- *   - A save: Fortitude, Reflex or Will (the rules' frt, ref, wil), with the actor's rollSavingThrow.
+ *   - A save: Fortitude, Reflex or Will (the rules' frt, ref, wil), with the actor's rollSavingThrow; an opposed
+ *     Strength, Agility or Stamina check made as one (str, agl, sta: a monster's bear hug), its rollAbilityCheck.
  *   - A check, by what it's for and the action's id (the skill a DCC spec names is a word for the log, not an id):
  *       cast       a spell on the sheet (the adapter's "<actor id>.<item id>"): rollSpellCheck with the item, its
  *                  results card and all; a cleric's Lay on Hands or Turn Unholy: rollSkillCheck.
@@ -16,7 +17,7 @@
  *                  offers them); else a bribe is XCC's Bribery expert where the sheet has it, else Personality, and a
  *                  demand the better of Personality and Strength.
  *     Anything else is the engine's to roll (null): a grapple or breaking free (opposed attack rolls, which the system
- *     doesn't roll), binding a wound (the friend's Luck: homebrew), anyone untrained (the rules' d10), a monster whose
+ *     doesn't roll; each side's roll, core API 43), binding a wound (the friend's Luck: homebrew), anyone untrained (the rules' d10), a monster whose
  *     sheet keeps the default spell check while its stat line gives another (the adapter casts at the stat line's).
  *     Nothing needs a GM's call ({gm: true}): what the system can't roll, the engine can.
  *   - Every card the roll posts as the actor (a spell lost, disapproval too) earns or costs no Fleeting Luck (Mojo)
@@ -31,6 +32,9 @@ import { flag, naturalOf } from "./read-turn.js";
 
 /** DCC's saves, as the rules key them (frt, ref, wil) and as the core may name them. */
 const SAVES = { frt: "frt", ref: "ref", wil: "wil", fort: "frt", fortitude: "frt", reflex: "ref", will: "wil" };
+
+/** The abilities an opposed check is made with, where it stands in for a save (text.js opposedRider). */
+const ABILITIES = new Set(["str", "agl", "sta"]);
 
 /** The actor's roller for each kind of roll, and the cards it posts (the dcc system's dcc.RollType). */
 const ROLLERS = {
@@ -184,6 +188,14 @@ function graded(card, dc, kind) {
  */
 export async function rollDccSave(token, { save, dc, secret = false } = {}) {
   const actor = token?.actor;
+  // (An opposed Strength, Agility or Stamina check made as a save: the system's ability check.)
+  const ability = [].concat(save ?? []).length === 1 && ABILITIES.has(String([].concat(save)[0])) ? String([].concat(save)[0]) : null;
+  if ( ability ) {
+    const { method, cards } = ROLLERS.ability;
+    if ( !actor?.system?.abilities?.[ability] || !Number.isFinite(dc) || typeof actor[method] !== "function" ) return null;
+    const card = await cardOf(actor, cards, () => actor[method](ability, { showModifierDialog: false }), { secret });
+    return graded(card, dc, "check");
+  }
   const id = saveFor(save);
   const { method, cards } = ROLLERS.save;
   if ( !id || !actor?.system?.saves?.[id] || !Number.isFinite(dc) || typeof actor[method] !== "function" ) return null;

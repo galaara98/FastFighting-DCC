@@ -523,7 +523,11 @@ export class DccAdapter extends SystemAdapter {
       ac: Number(sys.attributes?.ac?.value) || 10,
       frt: flatOf(sys.saves?.frt?.value),
       ref: flatOf(sys.saves?.ref?.value),
-      wil: flatOf(sys.saves?.wil?.value)
+      wil: flatOf(sys.saves?.wil?.value),
+      // (Its Strength, Agility and Stamina, for an opposed check made with one: core API 43, text.js opposedRider.)
+      str: Number(sys.abilities?.str?.mod) || 0,
+      agl: Number(sys.abilities?.agl?.mod) || 0,
+      sta: Number(sys.abilities?.sta?.mod) || 0
     };
 
     // (A pushback row measures by the warrior: its speed, and its token across, in feet, as the core's spec.position has it.)

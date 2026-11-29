@@ -225,7 +225,7 @@ describe("grappling by size", () => {
     expect(dccRules.defenseDc(at(5), "will", at(10))).toBeNull();
   });
 
-  test("breaking a giant's grip: the grapple roll with the giant's edge against it, on its own die; a halfling's grip, the other way", () => {
+  test("breaking a giant's grip: the giant's own grapple roll with its edge against it (opposed, core API 43); a halfling's grip, the other way", () => {
     const traits = () => ({ tactical: { base: 60, fudge: 0 }, brave: { base: 95, fudge: 0 }, selfish: { base: 30, fudge: 0 }, loyal: { base: 75, fudge: 0 } });
     const one = (id, side, x, size, extra = {}) => ({
       id, name: id, side, kind: side === "friendly" ? "pc" : "npc", level: 1, hp: { value: 30, max: 30 }, hitDie: 8, defenses: { ac: 14, frt: 1, ref: 1, wil: 1 },
@@ -238,14 +238,24 @@ describe("grappling by size", () => {
     const hero = run.byId.get("hero");
     hero.grabbedBy = "giant";
     const [hold] = holdsOf(run, hero);
-    const tried = tryHold(run, hero, hold);
-    expect(tried).toMatchObject({ mod: 4 - 8, dc: 20 });
-    expect(tried.natural).toBeLessThanOrEqual(16);
-    // (Held by a smaller one: its own edge.)
+    // (The giant's roll, d20 + its grapple (0) + its edge (+8), and the hero has to beat it: 10 to 29. The hero's own
+    // on its d16.)
+    for ( let i = 0; i < 30; i++ ) {
+      const tried = tryHold(run, hero, hold);
+      expect(tried.mod).toBe(4);
+      expect(tried.dc).toBeGreaterThanOrEqual(10);
+      expect(tried.dc).toBeLessThanOrEqual(29);
+      expect(tried.natural).toBeLessThanOrEqual(16);
+    }
+    // (Held by a smaller one: the hero's roll carries the giant's edge against it, -8: -6 to 13.)
     const giant = run.byId.get("giant");
     giant.spec.escapeWork = { mod: 4 };
     giant.grabbedBy = "hero";
-    hero.spec.escapeDC = 12;
-    expect(tryHold(run, giant, holdsOf(run, giant)[0])).toMatchObject({ mod: 12, dc: 12 });
+    for ( let i = 0; i < 30; i++ ) {
+      const tried = tryHold(run, giant, holdsOf(run, giant)[0]);
+      expect(tried.mod).toBe(4);
+      expect(tried.dc).toBeGreaterThanOrEqual(-6);
+      expect(tried.dc).toBeLessThanOrEqual(13);
+    }
   });
 });
