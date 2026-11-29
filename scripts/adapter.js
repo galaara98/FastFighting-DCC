@@ -771,10 +771,15 @@ export class DccAdapter extends SystemAdapter {
    */
   async #rider(sys, attack) {
     const read = ridersIn(attack.rider);
-    if ( read.effects.length || !attack.rider ) return read;
+    if ( read.effects.length ) return read;
     for ( const uuid of linksIn(sys.details?.notes?.value) ) {
-      const said = entryRider([attack.rider, attack.name], await this.#tables.entry(uuid));
-      if ( said.effects.length ) return { effects: [...read.effects, ...said.effects], damage: read.damage };
+      const entry = await this.#tables.entry(uuid);
+      // (An attack with no rider of its own: an opposed check its entry ties to it, "when its slam lands", a special
+      // such as the ogre's bear hug. Core API 43, text.js opposedRider.)
+      const said = entryRider(attack.rider ? [attack.rider, attack.name] : [attack.name], entry);
+      // (Named for the attack, not the entry's whole sentence.)
+      const kept = attack.rider ? said.effects : said.effects.filter(e => e.save?.opposed).map(e => ({ ...e, label: attack.name }));
+      if ( kept.length ) return { effects: [...read.effects, ...kept], damage: read.damage };
     }
     return read;
   }
@@ -961,8 +966,9 @@ export class DccAdapter extends SystemAdapter {
     // matches no table is ignored, as the system does. Core API 41.)
     const fumbleRows = pc ? await this.#tables.fumbleNamed(s.config?.fumbleTableOverride) : null;
     if ( fumbleRows?.length ) action.fumbleTable = { rows: fumbleRows };
-    // (A monster's weapon: what its stat line's attack of that name carries, "plus poison (DC 12 Fort or death)".)
-    const said = !pc ? line.attacks.find(a => a.rider && sameAttack(a.name, w.name)) : null;
+    // (A monster's weapon: what its stat line's attack of that name carries, "plus poison (DC 12 Fort or death)"; with
+    // none, an opposed check its entry ties to it, #rider.)
+    const said = !pc ? line.attacks.find(a => a.rider && sameAttack(a.name, w.name)) ?? line.attacks.find(a => sameAttack(a.name, w.name)) : null;
     if ( said ) {
       const rider = await this.#rider(actor.system, said);
       if ( rider.effects.length ) action.effects = rider.effects;
